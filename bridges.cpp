@@ -10,7 +10,7 @@
 // This is a fork from my solution for Assignment 2, Exercise A
 // https://github.com/cjemerson/cs411_hw5/
 
-#include "build.hpp"
+#include "bridges.hpp"
 
 
 /***** FUNCTION DECLARATIONS *****/
@@ -56,7 +56,7 @@ private:
     // Workhorse function (RECURSIVE)
     // *** Default arguments specified here. ***
     // (definition and documentation below)
-    int build_recurse(int i = 0, int nextWestCity = 0, int nextEastCity = 0);
+    int build_recurse(int i = 0, int nextWestCity = -1, int nextEastCity = -1);
 
 private:
     std::vector<int> _memoizedResults;
@@ -81,11 +81,13 @@ private:
 //   * w must be greater than the maximum West City
 //   * e must be greater than the maximum East City
 //   * bridges is a vector of size-3 vectors
-int build(int w, int e, std::vector<std::vector<int>> bridges)
+int bridges(int w, int e, const std::vector<Bridge> & bridges)
 {
     (void) w, (void) e; // To suppress -Wunused-parameter
 
-    DynProgrammingBuildContext solution(std::move(bridges));
+    std::vector<Bridge> bridges_copy{bridges};
+
+    DynProgrammingBuildContext solution(std::move(bridges_copy));
 
     return solution.build();
 }
@@ -115,10 +117,8 @@ int build(int w, int e, std::vector<std::vector<int>> bridges)
 //      nextEastCity > max East city.
 int DynProgrammingBuildContext::build_recurse(int i, int nextWestCity, int nextEastCity)
 {
-    const int BRIDGES_SIZE = int(_bridges.size());
-
     // If we are at the end of the bridges
-    if (i >= BRIDGES_SIZE)
+    if (i >= int(_bridges.size()))
     {
         return 0;
     }
@@ -128,13 +128,13 @@ int DynProgrammingBuildContext::build_recurse(int i, int nextWestCity, int nextE
     auto current_e = _bridges[i][1];
 
     // If we can place a bridge
-    if (current_w >= nextWestCity && current_e >= nextEastCity)
+    if (nextWestCity < current_w && nextEastCity < current_e)
     {
         // Use the memoized result if we have it
         if ( !(max_toll = getMemoizedResult(i)) )
         {
             // Try with the bridge
-            auto temp = _bridges[i][2] + build_recurse(i + 1, current_w + 1, current_e + 1);
+            auto temp = _bridges[i][2] + build_recurse(i + 1, current_w, current_e);
             max_toll = (max_toll < temp)? temp : max_toll;
 
             // Save the result (using this bridge)
