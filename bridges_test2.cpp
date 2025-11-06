@@ -682,7 +682,7 @@ int main(int argc,
 
     // Wait for user
     std::cout << "Press ENTER to quit ";
-    // userPause();
+    userPause();
 
     // Program return value is return code from doctest
     return dtresult;
