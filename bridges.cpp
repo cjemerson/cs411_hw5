@@ -1,72 +1,31 @@
-// build.cpp
+// bridges.cpp
 // Charles Emerson
 // Created: 23 September 2019
-// Updated: 13 November 2019
+// Updated: 05 November 2025
 //
-// For CS 411 Fall 2019
+// For CS 411 Fall 2025
 // Source for function build
 // Solution to Assignment 5, Exercise A
 //
 // This is a fork from my solution for Assignment 2, Exercise A
 // https://github.com/cjemerson/cs411_hw5/
 
-#include "build.hpp"
+#include "bridges.hpp"
 
 
 /***** FUNCTION DECLARATIONS *****/
+
+// (RECURSIVE) Helper function
+// (definition and documentation below)
+int bridges_recurse(const std::vector<Bridge>::const_iterator & start, const std::vector<Bridge>::const_iterator & end, std::vector<int> & memoizedResults, int i = 0, int nextWestCity = -1, int nextEastCity = -1);
 
 // Helper function
 // (definition and documentation below)
 void sortAndCull(std::vector<std::vector<int>> & bridges);
 
-/***** HELPER CLASS DECLARATION *****/
-// DynProgrammingBuildContext Class Declaration
-// Maintains a list of memorized results
-class DynProgrammingBuildContext
-{
-public:
-    // Changes ownership of bridges and creates empty list of memoized results
-    DynProgrammingBuildContext(std::vector<std::vector<int>> && bridges)
-        : _memoizedResults(bridges.size(), 0),
-          _bridges{}
-    {
-        std::swap(_bridges, bridges);
-        sortAndCull(_bridges);
-    }
-
-    // Public Interface
-    // Wrapper Function for build_recurse()
-    inline int build()
-    {
-        return build_recurse();
-    }
-
-private:
-    // Memoization Functions
-    inline int getMemoizedResult(int i) const
-    {
-        return _memoizedResults[i];
-    }
-
-    inline void setMemoizedResult(int i, int value)
-    {
-        _memoizedResults[i] = value;
-    }
-
-    // Workhorse function (RECURSIVE)
-    // *** Default arguments specified here. ***
-    // (definition and documentation below)
-    int build_recurse(int i = 0, int nextWestCity = 0, int nextEastCity = 0);
-
-private:
-    std::vector<int> _memoizedResults;
-    std::vector<std::vector<int>> _bridges;
-};
-
-
 /***** PUBLIC INTERFACE FUNCTION DEFINITION *****/
 
-// build - Wrapper function (RECURSIVE)
+// bridges - Wrapper function (RECURSIVE)
 // Finds the maximum cumulative toll possible for a given a set of
 // bridges. Bridges can be combined if they do not start from the
 // same West city, end at the same East city or cross another.
@@ -81,19 +40,24 @@ private:
 //   * w must be greater than the maximum West City
 //   * e must be greater than the maximum East City
 //   * bridges is a vector of size-3 vectors
-int build(int w, int e, std::vector<std::vector<int>> bridges)
+int bridges(int w, int e, const std::vector<Bridge> & bridges)
 {
     (void) w, (void) e; // To suppress -Wunused-parameter
 
-    DynProgrammingBuildContext solution(std::move(bridges));
+    // Create a vector at least the same size as the sorted-and-culled copy
+    std::vector<int> memoizedResults(bridges.size(), 0);
 
-    return solution.build();
+    // Create a copy of bridges, sort the copy, and cull duplicates
+    std::vector<Bridge> bridges_copy{bridges};
+    sortAndCull(bridges_copy);
+
+    return bridges_recurse(bridges_copy.cbegin(), bridges_copy.cend(), memoizedResults);
 }
 
 
 /***** RECURSIVE WORKHORSE FUNCTION DEFINITION *****/
 
-// build_recurse - Workhorse function (RECURSIVE)
+// bridges_recurse - Workhorse function (RECURSIVE)
 // Finds the maximum toll by recursively combining of bridges that do
 // not cross. The variable i is the index of the bridge currently
 // considered. The variables nextWestCity and nextEastCity represent
@@ -101,52 +65,47 @@ int build(int w, int e, std::vector<std::vector<int>> bridges)
 //
 // Default args (See declaration):
 //   * i = 0
-//   * nextWestCity = 0
-//   * nextEastCity = 0
+//   * nextWestCity = -1
+//   * nextEastCity = -1
 // Preconditions:
-//   * i, nextWestCity and nextEastCity are initially zero
+//   * i is zero, nextWestCity and nextEastCity are initially negative
 //      (in the first recursive call).
-//   * _bridges is sorted according to sortAndCull()
-//   * _memoizedResult is filled with zeroes
+//   * start and end point to a vector of bridges sorted according to sortAndCull()
+//   * memoizedResults is filled with zeroes
 // Invariants:
 //   * [nextWestCity, max West City] is available for a bridge or
 //      nextWestCity > max West city.
 //   * [nextEastCity, max East City] is available for a bridge or
 //      nextEastCity > max East city.
-int DynProgrammingBuildContext::build_recurse(int i, int nextWestCity, int nextEastCity)
+int bridges_recurse(const std::vector<Bridge>::const_iterator & start, const std::vector<Bridge>::const_iterator & end, std::vector<int> & memoizedResults, int i, int nextWestCity, int nextEastCity)
 {
-    const int BRIDGES_SIZE = int(_bridges.size());
-
     // If we are at the end of the bridges
-    if (i >= BRIDGES_SIZE)
+    if (start == end)
     {
         return 0;
     }
 
-    auto max_toll = 0;
-    auto current_w = _bridges[i][0];
-    auto current_e = _bridges[i][1];
+    auto with_bridge_toll = 0;
 
     // If we can place a bridge
-    if (current_w >= nextWestCity && current_e >= nextEastCity)
+    if (nextWestCity < (*start)[0] && nextEastCity < (*start)[1])
     {
         // Use the memoized result if we have it
-        if ( !(max_toll = getMemoizedResult(i)) )
+        if ( !(with_bridge_toll = memoizedResults[i]) )
         {
             // Try with the bridge
-            auto temp = _bridges[i][2] + build_recurse(i + 1, current_w + 1, current_e + 1);
-            max_toll = (max_toll < temp)? temp : max_toll;
+            with_bridge_toll = (*start)[2] + bridges_recurse(start+1, end, memoizedResults, i + 1, (*start)[0], (*start)[1]);
 
             // Save the result (using this bridge)
-            setMemoizedResult(i, max_toll);
+            memoizedResults[i] = with_bridge_toll;
         }
     }
 
     // Try without the bridge
-    auto temp = build_recurse(i + 1, nextWestCity, nextEastCity);
-    max_toll = (max_toll < temp)? temp : max_toll;
+    auto without_bridge_toll = bridges_recurse(start+1, end, memoizedResults, i + 1, nextWestCity, nextEastCity);
 
-    return max_toll;
+    // Return the max
+    return std::max(with_bridge_toll, without_bridge_toll);;
 }
 
 
